@@ -43,6 +43,8 @@ You get one row per plan, with its deficit and every lever, plus a short summary
 
 ## Plan codes
 
+People see their code only after they click Submit. Opening a plan from a code does not submit it again; changing it and clicking Submit does, with a new code.
+
 A plan code contains the whole plan, so nothing has to be stored to reopen one. Codes depend on the lists, order and slider ranges in `plan.js`. Before you change any of those, add a new code version there, or old codes will stop working or open the wrong plan. Changing a score or a baseline number keeps codes working, but the same plan will show a different deficit.
 
 ## Files

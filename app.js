@@ -25,7 +25,7 @@ document.querySelectorAll('[data-goal]').forEach(b=>b.setAttribute('aria-pressed
 document.querySelectorAll('[data-dyn]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.dyn===S.dyn));
 $('dy').hidden=!S.dyn;$('str').value=S.str;$('stro').textContent=S.str+'%';$('undo').disabled=!H.length;
 const base=S.dyn?run({...S,dyn:0}).rev-r.rev:0;$('gdp').textContent=Math.abs(r.gdp)<.05?'Your tax changes have little effect on the economy so far.':`Your tax changes would make the economy about ${Math.abs(r.gdp).toFixed(1)}% ${r.gdp<0?'smaller':'larger'} in the long run, which ${base>0?'costs':'recovers'} ${B(base)} of revenue a year.`;
-$('mycode').textContent=enc(S);subm();const L=r.L.filter(l=>Math.abs(l.x)>=.05).sort((a,b)=>b.x-a.x),mx=Math.max(1,...L.map(l=>Math.abs(l.x))),cut=1992.5-r.def,tx=r.rev-REV;
+subm();const L=r.L.filter(l=>Math.abs(l.x)>=.05).sort((a,b)=>b.x-a.x),mx=Math.max(1,...L.map(l=>Math.abs(l.x))),cut=1992.5-r.def,tx=r.rev-REV;
 $('sumt').textContent=L.length?`You ${cut>=0?'cut':'raised'} the deficit by ${B(cut)} a year: ${B(tx)} ${tx>=0?'more':'less'} income and ${B(OUT-r.out)} ${r.out<=OUT?'less':'more'} spending.`+(cut>50?` Kept up for ten years, it would also save very roughly ${B(cut*.3)} a year in interest, which is not counted here.`:''):'Nothing changed yet. Move a slider or switch on a proposal, or start from one of the ready-made plans.';
 $('ls').innerHTML=L.map(l=>`<li><span>${l.n}</span><b>${eff(l.x)}</b><button data-x="${l.id}" aria-label="Remove: ${l.n}">✕</button><div class="${l.x<0?'bad':''}" style="width:${Math.max(.5,Math.abs(l.x)/mx*100)}%"></div></li>`).join('');
 try{localStorage.setItem('fedbal1',JSON.stringify(S))}catch(e){}}
@@ -33,23 +33,28 @@ try{localStorage.setItem('fedbal1',JSON.stringify(S))}catch(e){}}
 const fm=String(window.FORM_LINK||'').match(/^(https:\/\/docs\.google\.com\/forms\/d\/e\/[\w-]+)\/viewform\?.*?(entry\.\d+)=/);
 let sent='',busy=false;try{sent=localStorage.getItem('fedbal-sent')||''}catch(e){}
 $('sb').hidden=!fm;
-function subm(){if(!fm)return;const c=enc(S),none=!Object.keys(S.sl).length&&!Object.keys(S.tg).length;$('send').disabled=busy||none||c===sent;$('send').textContent=c===sent?'Plan submitted':'Submit my plan'}
-$('send').addEventListener('click',async()=>{const c=enc(S);busy=true;subm();$('sm').textContent='Sending…';
+// The code is shown only once a plan has been submitted. "sent" is the last code submitted or opened in this browser.
+function mark(c){sent=c;try{localStorage.setItem('fedbal-sent',c)}catch(e){}}
+function subm(){if(!fm)return;const c=enc(S),none=!Object.keys(S.sl).length&&!Object.keys(S.tg).length;
+$('send').disabled=busy||none||c===sent;$('send').textContent=c===sent?'Submitted':'Submit';
+$('cb').hidden=!sent;$('mycode').textContent=sent;$('old').hidden=c===sent;
+if(!busy&&c!==sent&&!$('sm').dataset.err)$('sm').textContent=none?'Change something in the budget first.':''}
+$('send').addEventListener('click',async()=>{const c=enc(S);busy=true;delete $('sm').dataset.err;subm();$('sm').textContent='Sending…';
 // Google does not let the page read its answer, so this only knows that the request went out.
-try{await fetch(fm[1]+'/formResponse',{method:'POST',mode:'no-cors',credentials:'omit',body:new URLSearchParams({[fm[2]]:c})});sent=c;try{localStorage.setItem('fedbal-sent',c)}catch(e){}$('sm').textContent='Sent. Thank you! Keep your code if you want to open this plan again.'}
-catch(e){$('sm').textContent='That didn\'t go through. Check your connection and try again.'}busy=false;subm()});
+try{await fetch(fm[1]+'/formResponse',{method:'POST',mode:'no-cors',credentials:'omit',body:new URLSearchParams({[fm[2]]:c})});mark(c);$('sm').textContent='Sent. Thank you!'}
+catch(e){$('sm').dataset.err=1;$('sm').textContent='That didn\'t go through. Check your connection or ad blocker and try again.'}busy=false;subm()});
 let snap=JSON.stringify(S);const save=()=>{const n=JSON.stringify(S);if(n!==snap){H.push(snap);if(H.length>100)H.shift();snap=n}};
 const done=()=>{save();draw()};
 document.addEventListener('input',e=>{const i=e.target.id;if(e.target.type!=='range')return;if(i==='str')S.str=+e.target.value;else{const v=+e.target.value,t=TAX.find(t=>t.id===i);if(v===(t?t.v:0))delete S.sl[i];else S.sl[i]=v}draw()});
 document.addEventListener('change',e=>{const p=P[e.target.id];if(p){if(e.target.checked){if(p.g)for(const o of Object.values(P))if(o.g===p.g)delete S.tg[o.id];S.tg[p.id]=1}else delete S.tg[p.id]}done()});
-$('cf').addEventListener('submit',e=>{e.preventDefault();const v=$('ci').value.trim(),p=dec(v);if(!p){$('ce').textContent=v?'That code doesn\'t work. Check it for a missing or mistyped character.':'Enter a plan code first.';return}S=p;done();$('ci').value='';$('ce').textContent='Plan opened.'});
-const cp=(t,m)=>navigator.clipboard.writeText(t).then(()=>$('cm').textContent=m,()=>$('cm').textContent='Copying was blocked by the browser');
+$('cf').addEventListener('submit',e=>{e.preventDefault();const v=$('ci').value.trim(),p=dec(v);if(!p){$('ce').textContent=v?'That code doesn\'t work. Check it for a missing or mistyped character.':'Enter a plan code first.';return}S=p;mark(enc(p));$('sm').textContent='';done();$('ci').value='';$('ce').textContent='Plan opened.'});
+const cp=(t,m,o)=>navigator.clipboard.writeText(t).then(()=>$(o).textContent=m,()=>$(o).textContent='Copying was blocked by the browser');
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
 if(d.goal){S.goal=d.goal;done()}else if(d.dyn){S.dyn=+d.dyn;done()}else if(d.pre){const k={goal:S.goal,dyn:S.dyn,str:S.str};S=Object.assign(mk(d.pre),k);done()}
 else if(d.x){delete S.sl[d.x];delete S.tg[d.x];done()}
 else if(b.id==='undo'&&H.length){snap=H.pop();S=JSON.parse(snap);draw()}
 else if(b.id==='copy'){const r=run(S),t=['My federal budget plan ('+(S.dyn?'dynamic':'conventional')+' scoring)',$('big').textContent+', '+$('sub').textContent,...r.L.sort((a,b)=>b.x-a.x).map(l=>`${eff(l.x)}  ${l.n}`)].join('\n');
-cp(t+'\nPlan code: '+enc(S),'Plan copied')}else if(b.id==='cpc')cp(enc(S),'Code copied')});
+cp(t,'Plan copied','cm')}else if(b.id==='cpc')cp(sent,'Code copied','cs')});
 const rz=new ResizeObserver(()=>bars(run(S),S));rz.observe(document.body);
 draw();
 
