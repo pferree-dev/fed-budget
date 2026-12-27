@@ -1,0 +1,3 @@
+.DS_Store
+# Survey data stays out of the public repo
+*.csv
